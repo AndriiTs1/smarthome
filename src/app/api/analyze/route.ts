@@ -12,6 +12,10 @@ const MODES: Record<string, string> = {
     "Проанализируй это изображение с точки зрения безопасности. Есть ли потенциальные риски или опасные ситуации? Отвечай на русском языке.",
 };
 
+const OLLAMA_URL = process.env.OLLAMA_URL ?? "http://localhost:11434";
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL ?? "llava:7b";
+const TIMEOUT_MS = 60_000;
+
 export async function POST(req: NextRequest) {
   try {
     const { imageBase64, mode } = await req.json();
@@ -25,16 +29,44 @@ export async function POST(req: NextRequest) {
 
     const prompt = MODES[mode] ?? MODES.describe;
 
-    const response = await fetch("http://localhost:11434/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "llava:7b",
-        prompt,
-        images: [imageBase64],
-        stream: false,
-      }),
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      response = await fetch(`${OLLAMA_URL}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: OLLAMA_MODEL,
+          prompt,
+          images: [imageBase64],
+          stream: false,
+        }),
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") {
+        return NextResponse.json(
+          { error: "Ollama не ответил за 60 секунд" },
+          { status: 504 }
+        );
+      }
+      return NextResponse.json(
+        { error: `Не удалось подключиться к Ollama (${OLLAMA_URL}). Запущен ли сервер?` },
+        { status: 502 }
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      const text = await response.text();
+      return NextResponse.json(
+        { error: `Ollama вернул ошибку ${response.status}: ${text}` },
+        { status: 502 }
+      );
+    }
 
     const data = await response.json();
 

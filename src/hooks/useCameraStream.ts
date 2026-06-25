@@ -9,6 +9,7 @@ export interface CameraDevice {
 
 export function useCameraStream() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [devices, setDevices] = useState<CameraDevice[]>([]);
   const [selectedDevice, setSelectedDevice] = useState<string>("");
@@ -79,8 +80,9 @@ export function useCameraStream() {
 
   const captureFrame = useCallback((): string | null => {
     const video = videoRef.current;
-    if (!video) return null;
-    const canvas = document.createElement("canvas");
+    if (!video || video.videoWidth === 0) return null;
+    if (!canvasRef.current) canvasRef.current = document.createElement("canvas");
+    const canvas = canvasRef.current;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d")?.drawImage(video, 0, 0);

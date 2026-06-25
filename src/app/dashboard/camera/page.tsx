@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import CameraFeed from "@/components/camera/CameraFeed";
+import RemoteFeed from "@/components/camera/RemoteFeed";
 import ModeSelector from "@/components/camera/ModeSelector";
 import ResultPanel from "@/components/camera/ResultPanel";
 
 export default function CameraPage() {
   const router = useRouter();
+  const [source, setSource] = useState<"local" | "remote">("local");
   const [mode, setMode] = useState("describe");
   const [result, setResult] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -204,7 +206,12 @@ export default function CameraPage() {
         <div className="cam-grid cam-desktop-only">
           <div className="cam-left">
             <Card title="Камера" color="#5856d6">
-              <CameraFeed onCapture={handleCapture} />
+              <SourceTabs source={source} onChange={setSource} />
+              {source === "local" ? (
+                <CameraFeed onCapture={handleCapture} />
+              ) : (
+                <RemoteFeed onCapture={handleCapture} />
+              )}
             </Card>
             <Card title="Результат AI" color="#bf5af2">
               <ResultPanel result={result} isLoading={isLoading} />
@@ -219,7 +226,12 @@ export default function CameraPage() {
         <div className="cam-mobile-only">
           {/* Sticky video */}
           <div className="cam-video-sticky">
-            <CameraFeed onCapture={handleCapture} />
+            <SourceTabs source={source} onChange={setSource} />
+            {source === "local" ? (
+              <CameraFeed onCapture={handleCapture} />
+            ) : (
+              <RemoteFeed onCapture={handleCapture} />
+            )}
           </div>
 
           {/* Scrollable content */}
@@ -234,6 +246,52 @@ export default function CameraPage() {
         </div>
       </main>
     </>
+  );
+}
+
+function SourceTabs({
+  source,
+  onChange,
+}: {
+  source: "local" | "remote";
+  onChange: (source: "local" | "remote") => void;
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        gap: "6px",
+        marginBottom: "12px",
+      }}
+    >
+      {(
+        [
+          { id: "local", label: "Эта камера" },
+          { id: "remote", label: "iPhone" },
+        ] as const
+      ).map((tab) => {
+        const isActive = source === tab.id;
+        return (
+          <button
+            key={tab.id}
+            onClick={() => onChange(tab.id)}
+            style={{
+              flex: 1,
+              padding: "8px 0",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontWeight: "600",
+              border: "none",
+              background: isActive ? "var(--accent)" : "var(--bg)",
+              color: isActive ? "white" : "var(--text-tertiary)",
+              cursor: "pointer",
+            }}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
